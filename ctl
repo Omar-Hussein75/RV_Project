@@ -1,48 +1,13 @@
-CREATE TABLE PI.DJ_SIEBEL
-(
-    RUN_DATE            DATE NOT NULL,
-    MSISDN              VARCHAR2(20),
-    CREATION_DATE       DATE,
-    SR_NUMBER           VARCHAR2(50),
-    CORRELATION_ID      VARCHAR2(50),
-    SR_CUSTOMER_TYPE    VARCHAR2(50),
-    SR_STATUS_FLAG      VARCHAR2(20),
-    SR_TYPE             VARCHAR2(100),
-    SR_STATUS           VARCHAR2(50),
-    SR_SLA              VARCHAR2(50)
-)
-TABLESPACE PI_TBS
-PARTITION BY RANGE (RUN_DATE)
-INTERVAL (NUMTODSINTERVAL(1,'DAY'))
-(
-    PARTITION P_INIT
-    VALUES LESS THAN (DATE '2026-01-01')
-);
-
-
-CREATE INDEX PI.IDX_DJ_SIEBEL_01
-ON PI.DJ_SIEBEL (RUN_DATE, MSISDN)
-LOCAL
-TABLESPACE PI_TBS;
-=====================================
-OPTIONS (SKIP=1)
-
-LOAD DATA
-INFILE '__INPUT_FILE__'
-APPEND
-INTO TABLE PI.DJ_SIEBEL
-FIELDS TERMINATED BY ','
-OPTIONALLY ENCLOSED BY '"'
-TRAILING NULLCOLS
-(
-    RUN_DATE            DATE "YYYY-MM-DD",
-    MSISDN,
-    CREATION_DATE       DATE "YYYY-MM-DD",
-    SR_NUMBER,
-    CORRELATION_ID,
-    SR_CUSTOMER_TYPE,
-    SR_STATUS_FLAG,
-    SR_TYPE,
-    SR_STATUS,
-    SR_SLA
-)
+SELECT
+            TRY_CAST('{run_date_formatted}' AS DATE) AS RUN_DATE,
+           SUBSTR(TRY_CAST(Audit_Timestamp AS VARCHAR), 1, 10) AS TRANSACTION_TIMESTAMP,
+            regexp_extract(
+                filename,
+                '[^/]+$'
+            ) AS INPUT_FILENAME,
+            '2' || TRY_CAST(Audit_CallerNumber AS VARCHAR) AS MSISDN,
+            CASE WHEN TRY_CAST(Audit_TransactionStatus AS VARCHAR) ILIKE '%SUCCESS%'
+                 THEN 'Success' ELSE 'Fail' END AS TRANSACTION_STATUS,
+            TRY_CAST(Audit_TransactionType AS VARCHAR) AS TRANSACTION_TYPE,
+            TRY_CAST(Audit_CorrelationID AS VARCHAR) AS CORRELATION_ID,
+            'VOICE_BOT' AS MONITORING_POINT
